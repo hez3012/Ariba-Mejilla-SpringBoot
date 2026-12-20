@@ -139,7 +139,8 @@ class MyBlogApiIntegrationTest {
 
         JsonNode tags = json(doGet("/api/tags"));
         assertEquals(6, tags.size());
-        assertEquals("Beginner", tags.get(0).get("name").asText());
+        assertEquals("Git", tags.get(0).get("name").asText());
+        assertEquals("JavaScript", tags.get(1).get("name").asText());
 
         JsonNode options = json(doGet("/api/users/options"));
         assertTrue(options.isArray());
@@ -345,9 +346,9 @@ class MyBlogApiIntegrationTest {
         assertEquals(authorId, blog.get("author").get("id").asLong());
         assertEquals("Juan Dela Cruz", blog.get("author").get("name").asText());
         assertEquals(3, blog.get("tags").size());
-        assertEquals("Beginner", blog.get("tags").get(0).get("name").asText());
-        assertEquals("Eloquent", blog.get("tags").get(1).get("name").asText());
-        assertEquals("Relationships", blog.get("tags").get(2).get("name").asText());
+        assertEquals("Git", blog.get("tags").get(0).get("name").asText());
+        assertEquals("JavaScript", blog.get("tags").get(1).get("name").asText());
+        assertEquals("PHP", blog.get("tags").get(2).get("name").asText());
 
         String body = blog.get("body").asText();
         assertTrue(body.contains("<h2>Ang hasMany</h2>"), body);
@@ -422,7 +423,7 @@ class MyBlogApiIntegrationTest {
         assertTrue(updatedJson.get("category").isNull());
         assertTrue(updatedJson.get("description").isNull());
         assertEquals(1, updatedJson.get("tags").size());
-        assertEquals("Tips", updatedJson.get("tags").get(0).get("name").asText());
+        assertEquals("Laravel", updatedJson.get("tags").get(0).get("name").asText());
         assertEquals("<p>Updated <strong>body</strong></p>", updatedJson.get("body").asText());
 
         MvcResult clearedTags = doPut("/api/blogs/" + blogId,

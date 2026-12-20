@@ -11,9 +11,9 @@ INSERT IGNORE INTO categories (id, name) VALUES
     (6, 'Tech News');
 
 INSERT IGNORE INTO tags (id, name) VALUES
-    (1, 'Eloquent'),
-    (2, 'Beginner'),
-    (3, 'Tips'),
-    (4, 'Database'),
-    (5, 'Relationships'),
-    (6, 'Query');
+    (1, 'JavaScript'),
+    (2, 'PHP'),
+    (3, 'Laravel'),
+    (4, 'MySQL'),
+    (5, 'Git'),
+    (6, 'Productivity');
