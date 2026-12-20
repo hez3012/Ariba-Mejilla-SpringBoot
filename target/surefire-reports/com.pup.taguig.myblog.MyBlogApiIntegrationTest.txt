@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.pup.taguig.myblog.MyBlogApiIntegrationTest
 -------------------------------------------------------------------------------
-Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.700 s -- in com.pup.taguig.myblog.MyBlogApiIntegrationTest
+Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.178 s -- in com.pup.taguig.myblog.MyBlogApiIntegrationTest

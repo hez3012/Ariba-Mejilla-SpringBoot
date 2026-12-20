@@ -133,9 +133,9 @@ class MyBlogApiIntegrationTest {
         assertEquals("Inactive", statuses.get(1).get("name").asText());
 
         JsonNode categories = json(doGet("/api/categories"));
-        assertEquals(4, categories.size());
-        assertEquals("Database", categories.get(0).get("name").asText());
-        assertEquals("Laravel", categories.get(1).get("name").asText());
+        assertEquals(6, categories.size());
+        assertEquals("Career & Tips", categories.get(0).get("name").asText());
+        assertEquals("Programming", categories.get(1).get("name").asText());
 
         JsonNode tags = json(doGet("/api/tags"));
         assertEquals(6, tags.size());
@@ -341,7 +341,7 @@ class MyBlogApiIntegrationTest {
         long blogId = blog.get("id").asLong();
         assertEquals("Eloquent relationships", blog.get("title").asText());
         assertEquals("Paliwanag ng hasMany.", blog.get("description").asText());
-        assertEquals("Laravel", blog.get("category").get("name").asText());
+        assertEquals("Web Development", blog.get("category").get("name").asText());
         assertEquals(authorId, blog.get("author").get("id").asLong());
         assertEquals("Juan Dela Cruz", blog.get("author").get("name").asText());
         assertEquals(3, blog.get("tags").size());
@@ -429,7 +429,7 @@ class MyBlogApiIntegrationTest {
                 blogBody(authorId, 2L, "Updated title", "Desc", "<p>Body</p>", List.of()));
         assertEquals(200, status(clearedTags));
         assertEquals(0, json(clearedTags).get("tags").size());
-        assertEquals("PHP", json(clearedTags).get("category").get("name").asText());
+        assertEquals("Programming", json(clearedTags).get("category").get("name").asText());
 
         assertEquals(404, status(doPut("/api/blogs/999999", blogBody(authorId, 1L, "Ghost", null, "<p>Body</p>", List.of()))));
         assertEquals(404, status(doGet("/api/blogs/999999")));
