@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.pup.taguig.myblog.repository.StatusMapper">
+
+    <resultMap id="statusMap" type="com.pup.taguig.myblog.model.Status">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="statusMap">
+        SELECT id, name
+        FROM statuses
+        ORDER BY id ASC
+    </select>
+
+    <select id="countById" resultType="int">
+        SELECT COUNT(*)
+        FROM statuses
+        WHERE id = #{id}
+    </select>
+
+</mapper>
