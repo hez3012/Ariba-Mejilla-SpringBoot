@@ -70,7 +70,7 @@ public final class QuerySupport {
     }
 
     public static String requireText(String raw, String field, String label, int maxLength) {
-        String value = raw == null ? "" : raw.trim();
+        String value = raw == null ? "" : raw.replace('\u00A0', ' ').trim();
         if (value.isEmpty()) {
             throw new FieldValidationException(field, label + " is required.");
         }
@@ -84,7 +84,7 @@ public final class QuerySupport {
         if (raw == null) {
             return null;
         }
-        String value = raw.trim();
+        String value = raw.replace('\u00A0', ' ').trim();
         if (value.isEmpty()) {
             return null;
         }

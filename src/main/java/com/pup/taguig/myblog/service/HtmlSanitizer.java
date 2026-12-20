@@ -33,6 +33,12 @@ public class HtmlSanitizer {
         if (sanitizedHtml == null || sanitizedHtml.isBlank()) {
             return false;
         }
-        return !Jsoup.parseBodyFragment(sanitizedHtml).text().isBlank();
+        String text = Jsoup.parseBodyFragment(sanitizedHtml).text();
+        return !text.replace('\u00A0', ' ')
+                     .replace("\u200B", "")
+                     .replace("\u200C", "")
+                     .replace("\u200D", "")
+                     .replace("\uFEFF", "")
+                     .isBlank();
     }
 }

@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -657,5 +659,113 @@ class MyBlogApiIntegrationTest {
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("name=x")).andReturn();
         assertEquals(415, status(wrongType));
+    }
+
+    @Test
+    void sanitizerStripsDangerousMarkupAndRejectsInvisibleBodies() throws Exception {
+        long authorId = createUser("Security Tester", "security@example.com", 1L);
+        String dirtyBody = "<img src=x onerror=alert(1)>"
+                + "<svg onload=alert(2)></svg>"
+                + "<iframe src=\"https://evil.example\"></iframe>"
+                + "<p style=\"color:red\" onmouseover=\"steal()\">Safe <a href=\"JaVaScRiPt:alert(1)\">bad</a> "
+                + "<a href=\"data:text/html,<script>alert(1)</script>\">data</a> "
+                + "<a href=\"mailto:me@example.com\">mail</a> "
+                + "<a href=\"http://example.org/x\">http</a></p>"
+                + "<div>Kept text</div>";
+
+        MvcResult created = doPost("/api/blogs", blogBody(authorId, 1L, "XSS probe", "Desc", dirtyBody, List.of(1L)));
+        assertEquals(201, status(created));
+        String body = json(created).get("body").asText();
+        assertTrue(body.contains("Safe"), body);
+        assertTrue(body.contains("Kept text"), body);
+        assertTrue(body.contains("href=\"mailto:me@example.com\""), body);
+        assertTrue(body.contains("href=\"http://example.org/x\""), body);
+        assertTrue(body.contains("rel=\"nofollow noopener noreferrer\""), body);
+        assertFalse(body.contains("<img"), body);
+        assertFalse(body.contains("<svg"), body);
+        assertFalse(body.contains("<iframe"), body);
+        assertFalse(body.contains("<div"), body);
+        assertFalse(body.contains("script"), body);
+        assertFalse(body.contains("onerror"), body);
+        assertFalse(body.contains("onload"), body);
+        assertFalse(body.contains("onmouseover"), body);
+        assertFalse(body.contains("style="), body);
+        assertFalse(body.toLowerCase().contains("javascript"), body);
+        assertFalse(body.contains("data:"), body);
+
+        MvcResult nbspOnly = doPost("/api/blogs", blogBody(authorId, 1L, "Blank", null, "<p>&nbsp;</p>", List.of()));
+        assertEquals(400, status(nbspOnly));
+        assertEquals("Body is required.", json(nbspOnly).get("fieldErrors").get("body").asText());
+
+        MvcResult zeroWidthOnly = doPost("/api/blogs", blogBody(authorId, 1L, "Blank", null, "<p>&#8203;&#65279;</p>", List.of()));
+        assertEquals(400, status(zeroWidthOnly));
+        assertEquals("Body is required.", json(zeroWidthOnly).get("fieldErrors").get("body").asText());
+
+        MvcResult withText = doPost("/api/blogs", blogBody(authorId, 1L, "Real", null, "<p>&nbsp;</p><p>Real text</p>", List.of()));
+        assertEquals(201, status(withText));
+
+        MvcResult invisibleTitle = doPost("/api/blogs", blogBody(authorId, 1L, "\u00A0\u00A0", null, "<p>Body</p>", List.of()));
+        assertEquals(400, status(invisibleTitle));
+        assertEquals("Title is required.", json(invisibleTitle).get("fieldErrors").get("title").asText());
+
+        MvcResult invisibleDescription = doPost("/api/blogs", blogBody(authorId, 1L, "Title", "\u00A0", "<p>Body</p>", List.of()));
+        assertEquals(201, status(invisibleDescription));
+        assertTrue(json(invisibleDescription).get("description").isNull());
+    }
+
+    @Test
+    void edgeCaseParametersMethodsAndTrashGuardsAreConsistent() throws Exception {
+        long authorId = createUser("Edge Author", "edge@example.com", 1L);
+        long blogId = createBlog(authorId, 1L, "Edge Blog", null, "<p>Body</p>", List.of(1L));
+
+        JsonNode hugePage = json(doGet("/api/users?page=2147483647"));
+        assertEquals(0, hugePage.get("items").size());
+        assertEquals(2147483647L, hugePage.get("currentPage").asLong());
+        assertEquals(1, hugePage.get("totalPages").asInt());
+        assertEquals(1, hugePage.get("totalItems").asLong());
+
+        assertEquals(400, status(doGetParams("/api/users", "q", "a".repeat(256))));
+        assertEquals(400, status(doGet("/api/blogs?q=" + "a".repeat(256))));
+        assertEquals(400, status(doGet("/api/users?status_id=0")));
+        assertEquals(400, status(doGet("/api/blogs?author_id=0")));
+        assertEquals(400, status(doGet("/api/blogs?page=abc")));
+
+        MvcResult wrongMethod = mockMvc.perform(patch("/api/users/" + authorId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andReturn();
+        assertEquals(405, status(wrongMethod));
+        assertEquals("Method not allowed.", json(wrongMethod).get("message").asText());
+
+        Map<String, Object> extraField = userBody("Extra Field", "extra@example.com", null);
+        extraField.put("isAdmin", true);
+        MvcResult ignored = doPost("/api/users", extraField);
+        assertEquals(201, status(ignored));
+        assertFalse(json(ignored).has("isAdmin"));
+
+        MvcResult arrayBody = mockMvc.perform(post("/api/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[]")).andReturn();
+        assertEquals(400, status(arrayBody));
+        assertEquals("Malformed request body.", json(arrayBody).get("message").asText());
+
+        Map<String, Object> nullTag = blogBody(authorId, 1L, "Null tag", null, "<p>Body</p>", null);
+        nullTag.put("tagIds", Arrays.asList(1L, null));
+        MvcResult nullTagResult = doPost("/api/blogs", nullTag);
+        assertEquals(400, status(nullTagResult));
+        assertEquals("One or more selected tags do not exist.", json(nullTagResult).get("fieldErrors").get("tagIds").asText());
+
+        assertEquals(400, status(doPost("/api/blogs", blogBody(authorId, 1L, "Long desc", "d".repeat(256), "<p>Body</p>", List.of()))));
+        assertEquals(400, status(doPost("/api/blogs", blogBody(authorId, 1L, "Long body", null, "<p>" + "b".repeat(200000) + "</p>", List.of()))));
+
+        assertEquals(404, status(doDelete("/api/users/999999")));
+        assertEquals(404, status(doDelete("/api/blogs/999999")));
+        assertEquals(404, status(doPost("/api/trash/users/" + authorId + "/restore", Map.of())));
+        assertEquals(404, status(doPost("/api/trash/blogs/" + blogId + "/restore", Map.of())));
+        assertEquals(404, status(doDelete("/api/trash/users/" + authorId)));
+        assertEquals(404, status(doDelete("/api/trash/blogs/" + blogId)));
+
+        MvcResult rawComment = doPost("/api/blogs/" + blogId + "/comments", commentBody(authorId, "<b>plain</b> & <script>x</script>"));
+        assertEquals(201, status(rawComment));
+        assertEquals("<b>plain</b> & <script>x</script>", json(rawComment).get("body").asText());
     }
 }
