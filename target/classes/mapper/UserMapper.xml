@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.pup.taguig.myblog.repository.UserMapper">
+
+    <resultMap id="userMap" type="com.pup.taguig.myblog.model.User">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="email" column="email"/>
+        <result property="statusId" column="status_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="deletedAt" column="deleted_at"/>
+    </resultMap>
+
+    <resultMap id="userListRowMap" type="com.pup.taguig.myblog.model.UserListRow">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="email" column="email"/>
+        <result property="statusId" column="status_id"/>
+        <result property="statusName" column="status_name"/>
+        <result property="blogCount" column="blog_count"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="userFilters">
+        WHERE u.deleted_at IS NULL
+        <if test="q != null and q != ''">
+            AND (u.name LIKE CONCAT('%', #{q}, '%') ESCAPE '!'
+                 OR u.email LIKE CONCAT('%', #{q}, '%') ESCAPE '!')
+        </if>
+        <if test="statusId != null">
+            AND u.status_id = #{statusId}
+        </if>
+    </sql>
+
+    <sql id="userListColumns">
+        SELECT u.id,
+               u.name,
+               u.email,
+               u.status_id,
+               s.name AS status_name,
+               u.created_at,
+               (SELECT COUNT(*)
+                FROM blogs b
+                WHERE b.user_id = u.id
+                  AND b.deleted_at IS NULL) AS blog_count
+        FROM users u
+        LEFT JOIN statuses s ON s.id = u.status_id
+    </sql>
+
+    <select id="countActive" resultType="long">
+        SELECT COUNT(*)
+        FROM users u
+        <include refid="userFilters"/>
+    </select>
+
+    <select id="findActive" resultMap="userListRowMap">
+        <include refid="userListColumns"/>
+        <include refid="userFilters"/>
+        ORDER BY u.id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findActiveById" resultMap="userListRowMap">
+        <include refid="userListColumns"/>
+        WHERE u.id = #{id}
+          AND u.deleted_at IS NULL
+    </select>
+
+    <select id="findById" resultMap="userMap">
+        SELECT id, name, email, status_id, created_at, deleted_at
+        FROM users
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="countActiveById" resultType="int">
+        SELECT COUNT(*)
+        FROM users
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="countByEmailExcludingId" resultType="int">
+        SELECT COUNT(*)
+        FROM users
+        WHERE email = #{email}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users (name, email, status_id)
+        VALUES (#{name}, #{email}, #{statusId})
+    </insert>
+
+    <update id="update">
+        UPDATE users
+        SET name = #{name},
+            email = #{email},
+            status_id = #{statusId}
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDelete">
+        UPDATE users
+        SET deleted_at = NOW(6)
+        WHERE id = #{id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="restore">
+        UPDATE users
+        SET deleted_at = NULL
+        WHERE id = #{id}
+          AND deleted_at IS NOT NULL
+    </update>
+
+    <delete id="deletePermanently">
+        DELETE FROM users
+        WHERE id = #{id}
+          AND deleted_at IS NOT NULL
+    </delete>
+
+    <select id="findActiveOptions" resultMap="userMap">
+        SELECT id, name
+        FROM users
+        WHERE deleted_at IS NULL
+        ORDER BY name ASC, id ASC
+    </select>
+
+    <select id="findDeleted" resultMap="userMap">
+        SELECT id, name, email, status_id, created_at, deleted_at
+        FROM users
+        WHERE deleted_at IS NOT NULL
+        ORDER BY deleted_at DESC, id DESC
+    </select>
+
+</mapper>
